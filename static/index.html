@@ -1,1 +1,60 @@
-
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube Video Trimmer</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#0b1020;color:#edf2ff;font:16px system-ui, sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,650px);background:#151d33;border:1px solid #2a3858;border-radius:20px;padding:30px;box-shadow:0 20px 70px #0005}
+    h1{margin:0 0 8px;font-size:clamp(26px,5vw,36px)} p{color:#b9c5dd;line-height:1.55}
+    label{display:block;margin:18px 0 7px;font-weight:650} input,select{width:100%;padding:13px 14px;border:1px solid #3b4b70;border-radius:10px;background:#0d1528;color:white;font:inherit}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.hint{font-size:13px;color:#9eacc8;margin-top:6px}
+    button{margin-top:22px;width:100%;padding:14px;border:0;border-radius:11px;background:#6d8cff;color:#081027;font-weight:800;font-size:16px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait} #status{min-height:24px;margin-top:16px;color:#dce5ff;white-space:pre-wrap}
+    .note{font-size:13px;border-top:1px solid #2a3858;padding-top:16px;margin-top:22px}
+    @media(max-width:520px){.grid{grid-template-columns:1fr}main{padding:22px}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>✂️ YouTube Video Trimmer</h1>
+  <p>Paste a YouTube link, choose the start and end timestamps, and create an MP4 clip.</p>
+  <form id="trimForm">
+    <label for="url">YouTube video URL</label>
+    <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required>
+    <div class="grid">
+      <div><label for="start">Start time</label><input id="start" value="00:00:10" placeholder="HH:MM:SS" required><div class="hint">Example: 00:01:20</div></div>
+      <div><label for="end">End time</label><input id="end" value="00:00:30" placeholder="HH:MM:SS" required><div class="hint">Example: 00:02:45</div></div>
+    </div>
+    <label for="mode">Trimming quality</label>
+    <select id="mode">
+      <option value="copy">Original encoded quality (fast; keyframe cuts may be approximate)</option>
+      <option value="accurate">Frame-accurate cut (re-encodes; may slightly change quality)</option>
+    </select>
+    <button id="submit" type="submit">Create and download clip</button>
+  </form>
+  <div id="status" role="status"></div>
+  <p class="note">Use only videos you own or are authorized to download and edit. Processing time depends on video length, quality, and hosting resources.</p>
+</main>
+<script>
+const form=document.getElementById('trimForm'), button=document.getElementById('submit'), statusBox=document.getElementById('status');
+form.addEventListener('submit',async(e)=>{
+  e.preventDefault(); button.disabled=true; statusBox.textContent='Downloading and trimming… Please keep this page open.';
+  try{
+    const response=await fetch('/api/trim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      url:document.getElementById('url').value.trim(),
+      start:document.getElementById('start').value.trim(),
+      end:document.getElementById('end').value.trim(),
+      mode:document.getElementById('mode').value
+    })});
+    if(!response.ok){let msg='Request failed';try{const data=await response.json();msg=data.detail||msg}catch{}throw new Error(msg)}
+    const blob=await response.blob(), objectUrl=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=objectUrl;a.download='trimmed-video.mp4';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(objectUrl);
+    statusBox.textContent='Done! Your trimmed video download should begin shortly.';
+  }catch(err){statusBox.textContent='Error: '+err.message}
+  finally{button.disabled=false}
+});
+</script>
+</body>
+</html>
